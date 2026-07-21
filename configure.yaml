@@ -1,0 +1,160 @@
+name: zipformer network for speech recognition
+
+data: 2026-05-02t14:09:00+08:00
+
+author: huangeryu
+
+zipformer_s:
+  layerlist: [2,2,2,2,2,2]
+  embedlist: [192,256,256,256,256,256]
+  feedlist: [512,768,768,768,768,768]
+  headlist: [4,4,4,8,4,4]
+  kernellist: [31,31,15,15,15,31]
+  samplelist: [1,2,4,8,4,2]
+  feature_dim: 80
+  max_pos_len: 250
+
+# zipformer_m:
+#   layerlist: [2,2,3,4,3,2]
+#   embedlist: [192,256,384,512,384,256]
+#   feedlist: [512,768,1024,1536,1024,768]
+#   headlist: [4,4,4,8,4,4]
+#   kernellist: [31,31,15,15,15,31]
+#   samplelist: [1,2,4,8,4,2]
+#   feature_dim: 80
+#   max_pos_len: 250
+
+# zipformer_l:
+#   layerlist: [2,2,4,5,4,2]
+#   embedlist: [192,256,512,768,512,256]
+#   feedlist: [512,768,1536,2048,1536,768]
+#   headlist: [4,4,4,8,4,4]
+#   kernellist: [31,31,15,15,15,31]
+#   samplelist: [1,2,4,8,4,2]
+#   feature_dim: 80
+#   max_pos_len: 250
+
+
+decoder:
+  vocab_size: 4232
+  embedding_dim: 256
+  context_size: 2
+
+joiner:
+  dim: 256
+  vocab_size: 4232
+
+specaugment_asr: &specaugment_arg
+  n_mels: 80
+  freq_mask_param: 15
+  time_mask_param: 30
+  num_freq_masks: 2
+  num_time_masks: 2
+  noise_prob: 0.6
+  rir_prob: 0.2
+  speed_prob: 0.2
+  volume_prob: 0.5
+  specaug_prob: 0.4
+
+# specaugment_sed:
+#   freq_mask_param: 8
+#   time_mask_param: 10
+#   num_freq_masks: 1
+#   num_time_masks: 1
+
+# specaugment_kws:
+#   freq_mask_param: 8
+#   time_mask_param: 10
+#   num_freq_masks: 1
+#   num_time_masks: 1
+
+traindataLoader:
+  batch_size: 4
+  shuffle: True
+  drop_last: True
+  bucket_size: 100
+  num_workers: 6
+  pin_memory: False
+  hard_examples_path: ./logs/hard_examples.txt
+  hard_example_weight: 1
+  hard_example_max_ratio: 0.1
+
+trainset:
+  folder: &folder /home/huangeryu/Dataset/data_aishell/wavlist
+  labelPath: ./data/train.txt
+  tokenPath: &tokenPath ./data/tokens.txt
+  rirnoisePath:  ./wav
+  audioAug_arg: *specaugment_arg
+  train: False  # wav数据已经做了增强
+  precompute_feat_len: True
+  length_cache_path: ./logs/train_feat_lengths.json
+  fbank_folder: /home/huangeryu/Dataset/data_aishell/fbank
+  prefer_fbank: True
+
+vailddataLoader:
+  batch_size: 4
+  shuffle: False
+  drop_last: False
+  num_workers: 4
+  pin_memory: False
+
+validset:
+  folder: /home/huangeryu/Dataset/data_aishell/wavlist 
+  labelPath: ./data/val.txt
+  tokenPath: *tokenPath
+  rirnoisePath:  /home/huangeryu/rirs_noises/RIRS_NOISES
+  audioAug_arg: *specaugment_arg
+  train: False
+  precompute_feat_len: True
+  length_cache_path: ./logs/valid_feat_lengths.json
+  fbank_folder: /home/huangeryu/Dataset/data_aishell/fbank
+  prefer_fbank: True
+
+evalutor:
+  tokenPath: *tokenPath
+  blank_id: 0
+
+
+trainer:
+  logdir: ./logs
+  epoch_num: 150
+  blank_id: 0
+  context_size: 2
+  lr: 0.0005
+  weight_decay: 0.001
+  update_interval_seconds: 200
+  warmup_updates: 1000
+  stable_updates: 10000
+  anneal_updates: 50000
+  min_lr_ratio: 0.05
+  log_interval: 50
+  valid_interval: 1
+  grad_clip: 2
+  grad_value_clip: 10000
+  max_sym_per_frame: 1
+  decode_method: beam
+  blank_penalty: 2
+  specaug_prob: 0.4
+  freq_mask_param: 15
+  time_mask_param: 30
+  num_freq_masks: 2
+  num_time_masks: 2
+  beam_size: 5
+  vocab_beam: 20
+  hard_mining_enabled: False
+  hard_examples_path: ./logs/hard_examples.txt
+  val_hard_examples_path: ./logs/val_hard_examples.txt
+  train_hard_mining_topk: 2000
+  train_hard_mining_min_loss: 4.0
+  hard_mining_threshold: 0.3
+  hard_mining_topk: 2000
+  load_optimizer_state: True
+  load_scheduler_state: True
+  resume_from_checkpoint: True
+  save_near_best_checkpoints: True
+  best_checkpoint_val_loss_delta: 0.1
+  best_checkpoint_cer_delta: 0.005
+  best_checkpoint_min_cer_improvement: 0.0005
+  average_near_best_checkpoints: True
+  average_near_best_count: 5
+  average_checkpoint_dir: ./checkpoints
